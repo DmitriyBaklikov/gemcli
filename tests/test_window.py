@@ -108,7 +108,7 @@ class WindowTest(unittest.TestCase):
         self.assertIn("Neon", r.stderr)
 
     def test_no_permission(self):
-        r = self.run_cli("--model", "neon", "q", trusted=False)
+        r = self.run_cli("--model", "neon", "q", is_trusted=False)
         self.assertEqual(r.returncode, 6)
         self.assertIn("Accessibility", r.stderr)
 

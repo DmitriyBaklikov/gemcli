@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-ui = {"trusted": True, "draft": "", "answer": "## Тест\n* a\n", "opens": True, "models": ["Neon", "Carbon"],
+ui = {"is_trusted": True, "draft": "", "answer": "## Тест\n* a\n", "opens": True, "models": ["Neon", "Carbon"],
       "garble": False, "finishes": True, "fallback": None, "answer_role": "AXGroup", "vanishes": 0, "answer_identifier": "", "busy": False, "padding": 0, "menu_error": None,
       **json.loads(os.environ.get("FAKE_UI", "{}"))}
 s = {"open": False, "temp": False, "text": ui["draft"], "model": "Auto", "menu": False, "sent": "старый вопрос" if ui["busy"] else False, "polls": 0}
@@ -67,7 +67,7 @@ for line in sys.stdin:
     log.flush()
     r = {"ok": True}
     if c["cmd"] == "trusted":
-        r["trusted"] = ui["trusted"]
+        r["trusted"] = ui["is_trusted"]
     elif c["cmd"] == "state":
         r.update(running=True, active=False, hidden=False, front_pid=4242)
     elif c["cmd"] == "tree":
