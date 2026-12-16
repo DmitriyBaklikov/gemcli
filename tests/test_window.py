@@ -91,12 +91,12 @@ class WindowTest(unittest.TestCase):
     def test_existing_draft_is_left_alone(self):
         r = self.run_cli("--model", "neon", "q", draft="мой черновик")
         self.assertEqual((r.returncode, self.typed()), (1, []))
-        self.assertIn("черновик", r.stderr)
+        self.assertIn("holds your draft", r.stderr)
 
     def test_changed_text_is_not_sent(self):
         r = self.run_cli("--model", "neon", "q", garble=True)
         self.assertEqual((r.returncode, r.stdout), (1, ""))
-        self.assertIn("не отправлен", r.stderr)
+        self.assertIn("not sent", r.stderr)
 
     def test_model_missing_from_menu(self):
         r = self.run_cli("--model", "carbon", "q", models=["Neon"])
@@ -110,7 +110,7 @@ class WindowTest(unittest.TestCase):
     def test_no_permission(self):
         r = self.run_cli("--model", "neon", "q", trusted=False)
         self.assertEqual(r.returncode, 6)
-        self.assertIn("Универсальный доступ", r.stderr)
+        self.assertIn("Accessibility", r.stderr)
 
     def test_missing_helper(self):
         r = self.run_cli("--model", "neon", "q", helper=self.root / "none")

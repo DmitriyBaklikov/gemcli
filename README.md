@@ -27,7 +27,7 @@ Only for Neon and Carbon:
 - **Accessibility permission** for `GemcliHelper` (see [Installation](#installation)).
 - **English interface language** in the Gemini app.
 
-The models you can use depend on your Google account. Messages and `--help` in gemcli itself are currently in Russian.
+The models you can use depend on your Google account.
 
 ## Installation
 

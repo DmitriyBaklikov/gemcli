@@ -238,7 +238,7 @@ class GemcliTest(unittest.TestCase):
     def test_retries_when_busy(self):
         r = self.run_cli("x", busy_times=2)
         self.assertEqual((r.returncode, r.stdout, self.calls()), (0, "Париж\n", 3))
-        self.assertIn("повтор", r.stderr)
+        self.assertIn("retry 1 of", r.stderr)
 
     def test_json_stdout_stays_clean_when_retrying(self):
         r = self.run_cli("--json", "x", busy_times=1)

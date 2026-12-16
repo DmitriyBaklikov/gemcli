@@ -82,7 +82,7 @@ class Helper:
 
     def call(self, cmd: str, **fields) -> dict:
         if self.is_stuck:
-            raise WindowError("Помощник GemcliHelper не отвечает.")
+            raise WindowError("GemcliHelper is not responding.")
         data = (json.dumps({"cmd": cmd, **fields}) + "\n").encode()
         while data:
             data = data[os.write(self.writer, data):]
@@ -92,15 +92,15 @@ class Helper:
             chunk = os.read(self.reader, 65536) if ready else b""
             if not chunk:
                 self.is_stuck = True
-                raise WindowError("Помощник GemcliHelper не отвечает.")
+                raise WindowError("GemcliHelper is not responding.")
             self.buffer += chunk
         line, self.buffer = self.buffer.split(b"\n", 1)
         try:
             reply = json.loads(line)
         except ValueError:
-            raise WindowError("Помощник GemcliHelper прислал непонятный ответ.") from None
+            raise WindowError("GemcliHelper sent an unreadable reply.") from None
         if not reply.get("ok"):
-            raise WindowError(f"Не удалось управлять окном Gemini: {reply.get('error')}")
+            raise WindowError(f"Could not control the Gemini window: {reply.get('error')}")
         return reply
 
     def close(self) -> None:
@@ -116,7 +116,8 @@ class Helper:
 def find_helper() -> Path:
     path = Path(os.environ.get("GEMCLI_HELPER") or HELPER_APP)
     if not path.exists():
-        raise WindowError("Не найден GemcliHelper. Соберите его: helper/build.sh в папке проекта.", EXIT_NO_APP)
+        raise WindowError("GemcliHelper was not found. Build it with helper/build.sh in the project folder.",
+                          EXIT_NO_APP)
     return path
 
 
@@ -162,8 +163,8 @@ class MiniChat:
         result = []
         everything = self.helper.call("tree").get("nodes", [])
         if len(everything) >= HELPER_MAX_NODES:
-            raise WindowError("В окнах Gemini слишком много текста, ответ может прочитаться не целиком. "
-                              "Закройте главное окно Gemini и повторите.")
+            raise WindowError("The Gemini windows hold too much text, so the answer might be read only in part. "
+                              "Close the main Gemini window and try again.")
         for node in everything:
             is_mini = node["parent"] == -1 and node.get("title", "").startswith("Gemini Mini Chat")
             if is_mini or node["parent"] in kept:
@@ -173,7 +174,7 @@ class MiniChat:
 
     def check_time(self) -> None:
         if time.monotonic() >= self.deadline:
-            raise WindowError("Gemini не ответил за отведённое время.", EXIT_TIMEOUT)
+            raise WindowError("Gemini did not answer in time.", EXIT_TIMEOUT)
 
     def wait(self, find: Find, seconds: float, problem: str) -> Node:
         limit = time.monotonic() + seconds
@@ -206,7 +207,7 @@ class MiniChat:
             time.sleep(POLL_SEC)
             pid = gemini_pid()
         if not pid:
-            raise WindowError("Gemini не запустился.", EXIT_NO_APP)
+            raise WindowError("Gemini did not start.", EXIT_NO_APP)
         time.sleep(STEP_SEC)
         return pid
 
@@ -217,7 +218,7 @@ class MiniChat:
             time.sleep(VANISH_CHECK_SEC)
             if TEMPORARY_FIELD(self.nodes()):
                 return
-        raise WindowError("Gemini сразу прячет мини-чат. Вопрос не отправлен, попробуйте ещё раз.")
+        raise WindowError("Gemini hides the mini chat right away. The question was not sent, try again.")
 
     def open_once(self, pid: int, prompt: str, settle: float) -> None:
         self.wait_for_typing_pause()
@@ -226,13 +227,14 @@ class MiniChat:
             self.helper.call("activate", pid=pid)
             time.sleep(FOCUS_SETTLE_SEC)
             self.helper.call("menu", path=["File", "Open Mini Chat"])
-            field = self.wait(FIELD, WINDOW_SEC, "Мини-чат Gemini не открылся. Откройте Gemini и проверьте вход.")
+            field = self.wait(FIELD, WINDOW_SEC, "The Gemini mini chat did not open. "
+                                                  "Open Gemini and check that you are signed in.")
             if field.get("value", "").strip() not in ("", prompt.strip()):
-                raise WindowError("В мини-чате Gemini лежит ваш черновик. Отправьте или сотрите его и повторите.")
+                raise WindowError("The Gemini mini chat holds your draft. Send or clear it and try again.")
             if CLOSE(self.nodes()):
-                raise WindowError("В мини-чате Gemini открыт другой диалог. Закройте его и повторите.")
+                raise WindowError("Another conversation is open in the Gemini mini chat. Close it and try again.")
             self.helper.call("menu", path=["File", "New Temporary Chat"])
-            self.wait(TEMPORARY_FIELD, STEP_SEC, "Не удалось открыть временный чат Gemini.")
+            self.wait(TEMPORARY_FIELD, STEP_SEC, "Could not open a temporary Gemini chat.")
             time.sleep(settle)
         finally:
             with contextlib.suppress(WindowError):
@@ -240,29 +242,29 @@ class MiniChat:
 
     def choose_model(self, name: str) -> None:
         selected = by("AXButton", f"{name}, ", "tab_stop_model_selector")
-        button = self.wait(MODEL_BUTTON, STEP_SEC, "Не найдено меню моделей Gemini.")
+        button = self.wait(MODEL_BUTTON, STEP_SEC, "The Gemini model menu was not found.")
         if selected([button]):
             return
         self.press(button)
         option = self.wait(lambda nodes: next((n for n in nodes if n.get("role") == "AXButton" and re.search(
-            rf", \d\S* {name}$", n.get("description", ""))), None), STEP_SEC, f"Модели {name} нет в меню Gemini.")
+            rf", \d\S* {name}$", n.get("description", ""))), None), STEP_SEC, f"The Gemini menu has no {name} model.")
         self.press(option)
-        self.wait(selected, STEP_SEC, f"Не удалось выбрать модель {name}.")
+        self.wait(selected, STEP_SEC, f"Could not select the {name} model.")
 
     def send(self, prompt: str) -> None:
-        field = self.wait(TEMPORARY_FIELD, STEP_SEC, "Не найдено поле ввода Gemini.")
+        field = self.wait(TEMPORARY_FIELD, STEP_SEC, "The Gemini input field was not found.")
         self.helper.call("set_value", id=field["id"], text=prompt)
-        button = self.wait(SEND, STEP_SEC, "Не найдена кнопка отправки Gemini.")
+        button = self.wait(SEND, STEP_SEC, "The Gemini send button was not found.")
         field = TEMPORARY_FIELD(self.nodes())
         if not field or field.get("value", "").strip() != prompt.strip():
             if field:
                 self.helper.call("set_value", id=field["id"], text="")
-            raise WindowError("Текст в окне Gemini не совпал с запросом, вопрос не отправлен.")
+            raise WindowError("The text in the Gemini window did not match the request, so the question was not sent.")
         button = SEND(self.nodes()) or button
         # A press may report an error and still work, so trust the window, and never press twice.
         with contextlib.suppress(WindowError):
             self.press(button)
-        self.wait(lambda nodes: STOP(nodes) or CLOSE(nodes), WINDOW_SEC, "Gemini не принял вопрос.")
+        self.wait(lambda nodes: STOP(nodes) or CLOSE(nodes), WINDOW_SEC, "Gemini did not accept the question.")
 
     def read_answer(self) -> tuple[str, list]:
         previous = None
@@ -278,9 +280,9 @@ class MiniChat:
             self.check_time()
             if time.monotonic() - progress > STALLED_SEC:
                 if COPY(nodes):
-                    raise WindowError("Gemini ответил, но gemcli не смог прочитать ответ в окне.")
-                raise WindowError("Gemini закончил без ответа." if nodes else
-                                  "Мини-чат Gemini закрылся до конца ответа.")
+                    raise WindowError("Gemini answered, but gemcli could not read the answer in the window.")
+                raise WindowError("Gemini finished without an answer." if nodes else
+                                  "The Gemini mini chat closed before the answer was complete.")
             time.sleep(ANSWER_POLL_SEC)
 
     def close(self) -> None:
@@ -322,7 +324,7 @@ def single_user(state: Path, deadline: float) -> Iterator[None]:
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    raise WindowError("Окно Gemini занято другим запросом gemcli.", EXIT_TIMEOUT) from None
+                    raise WindowError("The Gemini window is busy with another gemcli request.", EXIT_TIMEOUT) from None
                 time.sleep(ANSWER_POLL_SEC)
         yield
 
@@ -334,8 +336,8 @@ def ask_window(model: str, prompt: str, timeout: int, state: Path) -> dict:
     path = find_helper()
     with single_user(state, deadline), contextlib.closing(Helper(path)) as helper:
         if not helper.call("trusted")["trusted"]:
-            raise WindowError("Нет разрешения управлять окном. Включите GemcliHelper: Системные настройки → "
-                              "Конфиденциальность и безопасность → Универсальный доступ.", EXIT_NO_PERMISSION)
+            raise WindowError("No permission to control the window. Turn on GemcliHelper in System Settings → "
+                              "Privacy & Security → Accessibility.", EXIT_NO_PERMISSION)
         chat = MiniChat(helper, deadline)
         chat.open(prompt)
         try:
@@ -345,8 +347,10 @@ def ask_window(model: str, prompt: str, timeout: int, state: Path) -> dict:
         finally:
             chat.close()
     shown = (MODEL_BUTTON(nodes) or {}).get("description", "").split(",")[0]
-    shown = shown or "неизвестная модель"
-    warning = f"в окне Gemini вместо {name} теперь выбрана {shown}, ответ мог дать не {name}" if shown != name else None
+    shown = shown or "an unknown model"
+    warning = None
+    if shown != name:
+        warning = f"the Gemini window now shows {shown} instead of {name}, so the answer may not come from {name}"
     return {"ok": True, "response": answer, "conversation_id": None,
             "duration_seconds": round(time.monotonic() - started, 1), "usage": None, "warning": warning,
             "model": model}
