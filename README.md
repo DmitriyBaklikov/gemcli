@@ -1,106 +1,135 @@
 # gemcli
 
-Вопросы Gemini из терминала и скриптов. Есть два пути:
+Ask Google Gemini from the terminal and from scripts on macOS. There are two routes:
 
-- **Обычный (Hydrogen)** — через `agy`, консольную программу Google внутри `Gemini.app`. Окно не открывается, держать приложение запущенным не нужно.
-- **Через окно (Neon и Carbon)** — `agy` эти модели не даёт, поэтому `gemcli` сам вписывает вопрос в мини-чат Gemini и забирает ответ.
+- **Standard (Hydrogen)**: through `agy`, Google's command line tool bundled inside `Gemini.app`. No window opens, and the app does not have to be running.
+- **Through the window (Neon and Carbon)**: `agy` does not offer these models, so `gemcli` types the question into the Gemini mini chat and reads the answer back.
 
-Нужны установленный Gemini с выполненным входом и Python 3.9+.
+This is an unofficial project, not affiliated with or endorsed by Google.
 
-## Установка
+## Supported system
+
+gemcli is written for **macOS only**: it relies on the Gemini desktop app for Mac and on macOS Accessibility. It does not work on Windows or Linux.
+
+- **macOS 15 or later**, as required by the Gemini app. Tested on macOS 27.3.
+- **A Mac with Apple silicon**: the tested version of the Gemini app has no Intel build.
+
+## Prerequisites
+
+For every model:
+
+- **Gemini desktop app** in `/Applications` or `~/Applications`, signed in to your Google account. Tested with version 1.153.4 and its bundled `agy` 1.5.5.
+- **Python 3.9 or later**. No third-party packages are needed.
+
+Only for Neon and Carbon:
+
+- **Apple Command Line Tools**, to build the helper: `xcode-select --install`.
+- **Accessibility permission** for `GemcliHelper` (see [Installation](#installation)).
+- **English interface language** in the Gemini app.
+
+The models you can use depend on your Google account. Messages and `--help` in gemcli itself are currently in Russian.
+
+## Installation
 
 ```bash
+git clone https://github.com/DmitriyBaklikov/gemcli.git
+cd gemcli
+mkdir -p ~/.local/bin
 ln -s "$PWD/gemcli.py" ~/.local/bin/gemcli
 ```
 
-Команду нужно выполнить из папки проекта; `~/.local/bin` должна быть в `PATH`.
+`~/.local/bin` must be in your `PATH`. Keep the project folder: the command is a link to it.
 
-Для Neon и Carbon нужен ещё помощник `GemcliHelper` (для сборки нужны Command Line Tools от Apple):
+Neon and Carbon also need the `GemcliHelper` helper:
 
 ```bash
 helper/build.sh
 ```
 
-Затем включите **GemcliHelper** в «Системные настройки → Конфиденциальность и безопасность → Универсальный доступ». После каждой пересборки разрешение нужно выдать заново. В коде помощника доступ ограничен одним приложением, Gemini, но запустить самого помощника может любая программа на этом Mac и через него прочитать открытый чат Gemini.
+Then turn on **GemcliHelper** in System Settings → Privacy & Security → Accessibility. You have to grant the permission again after every rebuild. The helper's code limits its access to one app, Gemini, but any program on this Mac can start the helper and use it to read the open Gemini chat.
 
-## Примеры
+## Examples
 
 ```bash
-gemcli "столица Франции?"
-cat doc.txt | gemcli "сократи до трёх пунктов"
-gemcli -c "а подробнее?"
+gemcli "capital of France?"
+cat doc.txt | gemcli "summarize in three bullet points"
+gemcli -c "tell me more"
 gemcli --json --effort low "2+2?"
 gemcli --models
 gemcli --model gemini-4-hydrogen-low "2+2?"
-gemcli --model neon "сравни два подхода"
-gemcli --model carbon "найди ошибку" < script.py
+gemcli --model neon "compare these two approaches"
+gemcli --model carbon "find the bug" < script.py
 gemcli -- "-5 + 3?"
 ```
 
-- `-c` (`--continue`) продолжает последний успешный диалог `gemcli`. При параллельных запусках последним считается тот, что завершился позже.
-- `--models`: показать модели, доступные вашему аккаунту через `agy`, а также `neon` и `carbon`. С `--json` — в JSON.
-- `--model`: модель из этого списка. Без флага модель выбирает `agy`.
-- `--effort`: `low`, `medium`, `high`, `xhigh`. Не сочетается с моделью, в ID которой уже указан другой уровень: либо `--model gemini-4-hydrogen-low`, либо `--model gemini-4-hydrogen --effort low`.
-- `--timeout`: секунды, по умолчанию `300`. Считается вместе с повторами.
-- `--retries`: сколько раз повторить при перегрузке Gemini, по умолчанию `3`. `--retries 0` отключает повторы.
-- `--json`: вывести результат в JSON (`ok`, `response`, `conversation_id`, `duration_seconds`, `usage`, `warning`; для Neon и Carbon ещё `model`, а `conversation_id` и `usage` пустые).
-- В скриптах без входного текста добавляйте `</dev/null`, иначе `gemcli` может ждать конца stdin до истечения `--timeout`.
+- `-c` (`--continue`) continues the last successful `gemcli` conversation. With parallel runs, the last one is the one that finished latest.
+- `--models`: list the models available to your account through `agy`, plus `neon` and `carbon`. Add `--json` for JSON output.
+- `--model`: a model from that list. Without this option, `agy` picks the model.
+- `--effort`: `low`, `medium`, `high` or `xhigh`. It cannot be combined with a model whose ID already names a different level: use either `--model gemini-4-hydrogen-low` or `--model gemini-4-hydrogen --effort low`.
+- `--timeout`: seconds, `300` by default. Retries count towards it.
+- `--retries`: how many times to retry when Gemini is overloaded, `3` by default. `--retries 0` turns retries off.
+- `--json`: print the result as JSON (`ok`, `response`, `conversation_id`, `duration_seconds`, `usage`, `warning`; Neon and Carbon also return `model`, while `conversation_id` and `usage` are empty).
+- In scripts with no input text, add `</dev/null`; otherwise `gemcli` may wait for the end of stdin until `--timeout` expires.
 
-## Neon и Carbon через окно
+## Neon and Carbon through the window
 
-- Мини-чат Gemini появляется поверх других окон и примерно на секунду забирает фокус, потом `gemcli` возвращает его. Перед этим он ждёт 2 секунды без нажатий, чтобы ваш текст не попал в Gemini. Пока идёт ответ, мини-чат лучше не закрывать.
-- Вопрос уходит во временный чат: в истории Gemini его не будет. После ответа мини-чат закрывается.
-- Если в мини-чате уже есть ваш черновик или открытый диалог, `gemcli` его не трогает и сообщает об этом.
-- В приложении Gemini остаётся выбранной та модель, которую вы указали последней.
-- Запросы идут по одному, остальные ждут очереди. Автоповторов нет, `--retries` не действует. Вопрос никогда не отправляется дважды.
-- `-c` и `--effort` с этими моделями не работают.
-- В окне действуют настройки и подключения вашего Gemini (например, почта или диск, если вы их включили): запреты, которые `gemcli` ставит для `agy`, здесь не работают. Не передавайте через pipe тексты, которым не доверяете.
-- Нужен английский интерфейс Gemini. Обновление приложения может сломать этот режим. Проверено на версии 1.153.4.
+- The Gemini mini chat appears on top of other windows and takes focus for about a second, then `gemcli` gives it back. Before that, it waits for 2 seconds without key presses so that your typing does not end up in Gemini. Do not close the mini chat while the answer is being written.
+- The question goes to a temporary chat, so it does not appear in your Gemini history. The mini chat closes after the answer.
+- If the mini chat already holds your draft or an open conversation, `gemcli` leaves it alone and tells you about it.
+- The Gemini app keeps the model you requested last as its selected model.
+- Requests run one at a time; the others wait in a queue. There are no automatic retries and `--retries` has no effect. A question is never sent twice.
+- `-c` and `--effort` do not work with these models.
+- The window uses your own Gemini settings and connected services (such as mail or Drive, if you enabled them): the restrictions that `gemcli` sets for `agy` do not apply here. Do not pipe in text you do not trust.
+- An update of the Gemini app may break this mode.
 
-## Повторы при перегрузке (только обычный путь)
+## Retries on overload (standard route only)
 
-Если серверы Gemini временно перегружены (`UNAVAILABLE` или `code 503`), `gemcli` автоматически повторяет запрос:
+If Gemini's servers are temporarily overloaded (`UNAVAILABLE` or `code 503`), `gemcli` repeats the request automatically:
 
-- По умолчанию выполняется до 3 повторов с паузами `5`, `15` и `30` секунд перед следующей попыткой. Если повторов больше, чем указано пауз, последняя пауза повторяется.
-- Сообщения о повторах выводятся в `stderr`.
-- Учитывается общий `--timeout`: если оставшегося времени с учётом паузы меньше 1 секунды, повтор не запускается и возвращается ошибка перегрузки (код `5`).
-- Исчерпанный лимит (`RESOURCE_EXHAUSTED`, `code 429`), ошибка входа (`code 401`), таймауты и другие ошибки не повторяются.
-- Отключить повторы можно флагом `--retries 0`, а изменить паузы — переменной `GEMCLI_RETRY_DELAYS`.
+- By default, up to 3 retries with pauses of `5`, `15` and `30` seconds before each next attempt. If there are more retries than pauses, the last pause repeats.
+- Retry messages go to `stderr`.
+- The total `--timeout` applies: if less than 1 second would remain after the pause, no retry starts and the overload error is returned (code `5`).
+- An exhausted quota (`RESOURCE_EXHAUSTED`, `code 429`), a sign-in error (`code 401`), timeouts and other errors are not retried.
+- Turn retries off with `--retries 0`, or change the pauses with `GEMCLI_RETRY_DELAYS`.
 
-## Переменные окружения
+## Environment variables
 
-- `GEMCLI_AGY` — путь к исполняемому файлу `agy`. Если переменная не задана, `gemcli` ищет `/Applications/Gemini.app/Contents/Helpers/agy` и `~/Applications/Gemini.app/Contents/Helpers/agy`.
-- `GEMCLI_HELPER` — путь к помощнику (по умолчанию `~/Applications/GemcliHelper.app`).
-- `GEMCLI_TYPING_PAUSE` — сколько секунд без нажатий ждать перед открытием мини-чата (по умолчанию `2`).
-- `GEMCLI_RETRY_DELAYS` — список пауз в секундах перед повторами через запятую (по умолчанию `5,15,30`; допускаются дробные числа).
-- `XDG_STATE_HOME` — каталог для состояния (по умолчанию `~/.local/state`). Внутри `gemcli/` хранятся файл `last_conversation` (идентификатор последнего диалога для `-c`) и папка `workspace`, в которой запускается `agy`.
+- `GEMCLI_AGY`: path to the `agy` executable. If it is not set, `gemcli` looks for `/Applications/Gemini.app/Contents/Helpers/agy` and `~/Applications/Gemini.app/Contents/Helpers/agy`.
+- `GEMCLI_HELPER`: path to the helper (`~/Applications/GemcliHelper.app` by default).
+- `GEMCLI_TYPING_PAUSE`: how many seconds without key presses to wait for before opening the mini chat (`2` by default).
+- `GEMCLI_RETRY_DELAYS`: comma-separated pauses before retries, in seconds (`5,15,30` by default; fractions are allowed).
+- `XDG_STATE_HOME`: directory for state (`~/.local/state` by default). Its `gemcli/` folder holds the `last_conversation` file (ID of the last conversation, for `-c`) and the `workspace` folder where `agy` runs.
 
-## Коды завершения
+## Exit codes
 
-| Код | Значение |
+| Code | Meaning |
 |---|---|
-| 0 | ответ получен |
-| 1 | ошибка Gemini, пустой ответ или обрыв вывода |
-| 2 | неверный вызов, не-UTF-8 ввод или слишком длинный запрос |
-| 3 | не найден `Gemini.app`, исполняемый файл `GEMCLI_AGY` или `GemcliHelper` |
-| 4 | похоже, нет входа в аккаунт |
-| 5 | Gemini перегружен (повторы не помогли) или исчерпан лимит |
-| 6 | нет разрешения «Универсальный доступ» для `GemcliHelper` |
-| 124 | вышло время |
-| 130 | прервано пользователем (`Ctrl+C`) |
+| 0 | answer received |
+| 1 | Gemini error, empty answer or output cut off |
+| 2 | invalid call, input that is not UTF-8 or a request that is too long |
+| 3 | `Gemini.app`, the `GEMCLI_AGY` executable or `GemcliHelper` not found |
+| 4 | probably not signed in |
+| 5 | Gemini is overloaded (retries did not help) or the quota is exhausted |
+| 6 | `GemcliHelper` has no Accessibility permission |
+| 124 | timed out |
+| 130 | interrupted by the user (`Ctrl+C`) |
 
-С `--json` ошибки тоже приходят в stdout: `{"ok": false, "error": "...", "code": 5}`. Исключение — неверные параметры командной строки и прерывание по `Ctrl+C`.
+With `--json`, errors also go to stdout: `{"ok": false, "error": "...", "code": 5}`. The exceptions are invalid command line options and interruption with `Ctrl+C`.
 
-## Ограничения обычного пути
+## Limits of the standard route
 
-- Агент работает без доступа к файлам: ему запрещены чтение и запись файлов, выполнение команд, открытие ссылок, slash-команды и подключённые MCP-серверы, а сам `agy` запускается с `--sandbox` в отдельной рабочей папке состояния. Веб-поиск работает.
-- Предел запроса — около 900 КБ текста (только UTF-8 без нулевых байтов).
-- Каждый запрос тратит около 14 500 входных токенов на служебные инструкции `agy`.
-- Текст запроса виден в списке процессов (`ps`), пока идёт запрос. Не передавайте пароли и ключи.
-- Обновление `Gemini.app` может изменить `agy`. Проверено на версии 1.5.5.
+- The agent has no access to files: reading and writing files, running commands, opening links, slash commands and connected MCP servers are denied, and `agy` itself runs with `--sandbox` in a separate state folder. Web search works.
+- A request can hold about 900 KB of text (UTF-8 only, no null bytes).
+- Each request spends about 14,500 input tokens on `agy`'s own instructions.
+- The request text is visible in the process list (`ps`) while the request runs. Do not pass passwords or keys.
+- An update of `Gemini.app` may change `agy`.
 
-## Тесты
+## Tests
 
 ```bash
 python3 -m unittest discover -s tests
 ```
+
+## License
+
+See [LICENSE](LICENSE).
